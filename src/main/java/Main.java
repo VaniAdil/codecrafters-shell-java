@@ -9,11 +9,8 @@ import java.io.PipedOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
 import java.util.Set;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.Completer;
-import org.jline.reader.Candidate;
 
 public class Main {
 
@@ -62,103 +59,87 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char ch = input.charAt(i);
 
-            if (ch == '\\' && !inSingleQuotes) {
-
-            if (inDoubleQuotes) {
-
-                if (i + 1 < input.length()) {
-                    char next = input.charAt(i + 1);
-
-                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                        current.append(next);
-                        i++;
+            if (escaping) {
+                if (inDoubleQuotes) {
+                    if (ch == '"' || ch == '\\') {
+                        current.append(ch);
                     } else {
                         current.append('\\');
+                        current.append(ch);
                     }
                 } else {
-                    current.append('\\');
+                    current.append(ch);
                 }
-
                 tokenStarted = true;
-                continue;
-            }
-
-            if (i + 1 < input.length()) {
-                current.append(input.charAt(i + 1));
-                i++;
-            } else {
-                current.append('\\');
-            }
-
-            tokenStarted = true;
-            continue;
-        
-
-    } else if (ch == '\'' && !inDoubleQuotes) {
-        inSingleQuotes = !inSingleQuotes;
-        tokenStarted = true;
-
-    } else if (ch == '"' && !inSingleQuotes) {
-    inDoubleQuotes = !inDoubleQuotes;
-    tokenStarted = true;
-
-
-    } else if (Character.isWhitespace(ch) && !inSingleQuotes && !inDoubleQuotes) {
-        if (tokenStarted) {
-            args.add(current.toString());
-            current.setLength(0);
-            tokenStarted = false;
-        }
-
-    } else if (ch == '|' && !inSingleQuotes && !inDoubleQuotes) {
-        if (tokenStarted) {
-            args.add(current.toString());
-            current.setLength(0);
-            tokenStarted = false;
-        }
-        args.add("|");
-
-    } else if (ch == '>' && !inSingleQuotes && !inDoubleQuotes) {
-        if (tokenStarted) {
-            String token = current.toString();
-
-            if ((token.equals("1") || token.equals("2"))
-                    && i + 1 < input.length()
-                    && input.charAt(i + 1) == '>') {
-                args.add(token + ">>");
-                i++;
-            } else if (token.equals("1") || token.equals("2")) {
-                args.add(token + ">");
-            } else {
-                args.add(token);
-
-                if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
-                    args.add(">>");
-                    i++;
-                } else {
-                    args.add(">");
+                escaping = false;
+            } else if (ch == '\\' && !inSingleQuotes) {
+                escaping = true;
+                tokenStarted = true;
+            } else if (ch == '\'' && !inDoubleQuotes) {
+                inSingleQuotes = !inSingleQuotes;
+                tokenStarted = true;
+            } else if (ch == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+                tokenStarted = true;
+            } else if (Character.isWhitespace(ch) && !inSingleQuotes && !inDoubleQuotes) {
+                if (tokenStarted) {
+                    args.add(current.toString());
+                    current.setLength(0);
+                    tokenStarted = false;
                 }
-            }
+            } else if (ch == '|' && !inSingleQuotes && !inDoubleQuotes) {
+                if (tokenStarted) {
+                    args.add(current.toString());
+                    current.setLength(0);
+                    tokenStarted = false;
+                }
+                args.add("|");
+            } else if (ch == '>' && !inSingleQuotes && !inDoubleQuotes) {
+                if (tokenStarted) {
+                    String token = current.toString();
 
-            current.setLength(0);
-            tokenStarted = false;
-        } else {
-            if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
-                args.add(">>");
-                i++;
+                    if ((token.equals("1") || token.equals("2"))
+                            && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+                        args.add(token + ">>");
+                        i++;
+                    } else if (token.equals("1") || token.equals("2")) {
+                        args.add(token + ">");
+                    } else {
+                        args.add(token);
+
+                        if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                            args.add(">>");
+                            i++;
+                        } else {
+                            args.add(">");
+                        }
+                    }
+
+                    current.setLength(0);
+                    tokenStarted = false;
+                } else {
+                    if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                        args.add(">>");
+                        i++;
+                    } else {
+                        args.add(">");
+                    }
+                }
             } else {
-                args.add(">");
+                current.append(ch);
+                tokenStarted = true;
             }
         }
 
-    } else {
-        current.append(ch);
-        tokenStarted = true;
-    }
-}
-if (tokenStarted) {
-    args.add(current.toString());
-}
+        if (escaping) {
+            current.append('\\');
+            tokenStarted = true;
+        }
+
+        if (tokenStarted) {
+            args.add(current.toString());
+        }
 
         return args;
     }
@@ -517,21 +498,7 @@ if (tokenStarted) {
     }
 
     public static void main(String[] args) throws Exception {
-        Completer completer = (reader, line, candidates) -> {
-            String word = line.word();
-
-            if ("echo".startsWith(word)) {
-                candidates.add(new Candidate("echo"));
-            }
-
-            if ("exit".startsWith(word)) {
-                candidates.add(new Candidate("exit"));
-            }
-        };
-
-        LineReader lineReader = LineReaderBuilder.builder()
-                .completer(completer)
-                .build();
+        Scanner sc = new Scanner(System.in);
 
         Set<String> builtins = Set.of(
                 "exit",
@@ -552,7 +519,10 @@ if (tokenStarted) {
             } catch (InterruptedException ignored) {}
             checkAndPrintJobs(System.out, false);
 
-            String cmd = lineReader.readLine("$ ");
+            System.out.print("$ ");
+            System.out.flush();
+
+            String cmd = sc.nextLine();
 
             List<String> parts = parseCommand(cmd);
 
@@ -816,5 +786,6 @@ if (tokenStarted) {
             }
         }
 
+        sc.close();
     }
 }
